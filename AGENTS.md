@@ -12,6 +12,28 @@ dotnet build Z_0nline.Biller.slnx --artifacts-path /tmp/opencode/biller-artifact
 
 Never omit `--artifacts-path`. Without it you get MSB3374 errors on `.Up2Date` markers, and the build writes into the tree's `obj/` and `bin/` — ignored now, but there is no reason to keep them there.
 
+## Database
+
+The database is reachable on **localhost** from this machine. Take the port, user
+and password from `../Web/Data/appsettings.json` (from the ecosystem root:
+`0nline/Web/Data/appsettings.json`), under
+`Databases.Biller.ConnectionString`. That file is the live, gitignored
+configuration — do not copy its credentials into a tracked file.
+
+- Use the connection string's **port and credentials**, but connect to
+  `localhost`; the host in the file is for the Windows side.
+- The generator configs (`DL/*.json`) use `dev-reader`, which can read the schema
+  but cannot run DDL. Apply migrations as the owner user from
+  `Web/Data/appsettings.json` (`pilot`).
+- Never print the password in a command, log or response. Read it into
+  `PGPASSWORD` from the config.
+- Apply migrations with
+  `psql -h localhost -p <port> -U <user> -d 0nline.Biller -v ON_ERROR_STOP=1 -f docs/migrations/<file>.sql`.
+  They are idempotent.
+- After a schema change run **both** `python3 DL/DBModelGenerator.py` and
+  `python3 DL/SqlQueryGenerator.py`. The second updates the provider's
+  `EditableColumns`; without it the store silently drops the new column.
+
 ## Filesystem permissions on the share
 
 This tree sits on a Samba mount shared with Windows. Files created from the Linux

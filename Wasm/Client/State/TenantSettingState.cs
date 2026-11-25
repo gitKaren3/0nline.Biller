@@ -18,5 +18,18 @@ namespace _0nline.Biller.Wasm.Client.State
             Current = settings;
             Changed?.Invoke();
         }
+
+        /// <summary>
+        /// Drops the cached row. Logout and a forced onboarding reload use this so
+        /// one session's settings cannot be shown to the next user.
+        /// </summary>
+        public void Clear()
+        {
+            if (Current is null)
+                return;
+
+            Current = null;
+            Changed?.Invoke();
+        }
     }
 }

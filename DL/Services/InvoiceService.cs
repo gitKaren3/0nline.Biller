@@ -72,6 +72,10 @@ namespace _0nline.Biller.DL.Services
                 new PageRequest(page, pageSize),
                 DbSort<Invoice>.Desc(invoice => invoice.ID));
 
+        public async Task<Result<InvoiceSummary>> GetSummaryAsync()
+            => Result<InvoiceSummary>.Success(
+                InvoiceSummary.FromCounts(await _queries.StatusCountsAsync()));
+
         /// <summary>
         /// One page of invoices matching <paramref name="search"/>, newest first.
         /// </summary>

@@ -1,8 +1,10 @@
 ﻿@page "/login"
+@using _0nline.Biller.Wasm.Client.State
 @inject NavigationManager Nav
 @inject ILocalStorageService LocalStorage
 @inject AuthenticationStateProvider AuthStateProvider
 @inject UserSession UserSession
+@inject IOnboardingState Onboarding
 
 <PageTitle>e-Biller | Login</PageTitle>
 
@@ -45,10 +47,21 @@
         }
 
         if (UserSession.TenantId <= 0)
-            Nav.NavigateTo("/tenant");
-        else
-        // Step 3: redirect
-            Nav.NavigateTo(ReturnUrl ?? "/");
+        {
+            Nav.NavigateTo("/get-started");
+            return;
+        }
+
+        // A returning account can still have a tenant without its own contact
+        // and company. Send it to the wizard instead of making the dashboard
+        // show the "missing essentials" card first.
+        if (!await Onboarding.EnsureLoadedAsync(force: true) || !Onboarding.IsComplete)
+        {
+            Nav.NavigateTo("/get-started");
+            return;
+        }
+
+        Nav.NavigateTo(ReturnUrl ?? "/");
     }
 
     private void onCancel()

@@ -1,4 +1,5 @@
 @using _0nline.Biller.DL.Contract.Models.db
+@using _0nline.Biller.DL.Contract.Enums
 @using _0nline.Biller.DL.Contract.Numbering
 @using _0nline.Shared.Location
 @using _0nline.Shared.Location.Interfaces
@@ -29,7 +30,7 @@ else
         <DataAnnotationsValidator />
 
         <MudGrid>
-            <MudItem xs="12"  sm="8" lg="7">
+            <MudItem xs="12" sm="8" lg="7">
                 <MudSelect T="string" Label="Currency" Class="mt-3" ShrinkLabel="true"
                            Value="@model.CurrencyCode" ValueChanged="OnCurrencyChanged"
                            For="@(() => model.CurrencyCode)">
@@ -42,7 +43,19 @@ else
                 </MudSelect>
             </MudItem>
 
-            <MudItem xs="12" sm="4" lg="3">
+            <MudItem xs="12" sm="6" lg="4">
+                <MudSelect T="TaxScheme?" Label="Default tax type" Class="mt-3" ShrinkLabel="true"
+                           @bind-Value="model.theTaxScheme" For="@(() => model.theTaxScheme)"
+                           Clearable="true"
+                           HelperText="Inferred from the business country.">
+                    @foreach (var scheme in Enum.GetValues<TaxScheme>())
+                    {
+                        <MudSelectItem T="TaxScheme?" Value="@scheme">@SchemeLabel(scheme)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" lg="3">
                 <MudNumericField T="decimal?" Label="Default tax rate (%)" Class="mt-3" ShrinkLabel="true"
                                  @bind-Value="model.DefaultTaxRate" For="@(() => model.DefaultTaxRate)"
                                  Min="0" Max="100" Step="0.01m"
@@ -186,6 +199,14 @@ else
         Model!.CurrencyCode = code;
         Model.CurrencyMinorUnits = (short)(Currencies.Find(code)?.MinorUnits ?? 2);
     }
+
+    private static string SchemeLabel(TaxScheme scheme) => scheme switch
+    {
+        TaxScheme.Vat => "VAT",
+        TaxScheme.Gst => "GST",
+        TaxScheme.SalesTax => "Sales tax",
+        _ => "Other"
+    };
 
     /// <summary>
     /// The field's helper text: why the format is unusable while it is being typed, or the

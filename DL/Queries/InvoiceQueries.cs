@@ -185,6 +185,26 @@ namespace _0nline.Biller.DL.Queries
             return await ScalarAsync<short?>(sql);
         }
 
+        public async Task<IReadOnlyDictionary<short, int>> StatusCountsAsync()
+        {
+            var sql = $@"
+                SELECT {Quoted("InvoiceStatusID")} AS StatusID,
+                       COUNT(*) AS StatusCount
+                  FROM {Quoted("Invoice")}
+                 WHERE {Quoted("TenantID")} = @TenantId
+                 GROUP BY {Quoted("InvoiceStatusID")}";
+
+            var rows = await QueryAsync<StatusCountRow>(sql);
+
+            return rows.ToDictionary(row => row.StatusID, row => (int)row.StatusCount);
+        }
+
+        private sealed class StatusCountRow
+        {
+            public short StatusID { get; set; }
+            public long StatusCount { get; set; }
+        }
+
         public async Task DeleteLinesAsync(
             int invoiceId,
             IReadOnlyCollection<int> lineIds,

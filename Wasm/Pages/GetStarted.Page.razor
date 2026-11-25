@@ -1,0 +1,1483 @@
+@page "/get-started"
+@using _0nline.Biller.DL.Contract.Enums
+@using _0nline.Biller.Wasm.Client.State
+@inject IOnboardingState Onboarding
+@inject ITenantService TenantService
+@inject ITenantSettingService TenantSettingService
+@inject IContactService ContactService
+@inject ICompanyService CompanyService
+@inject IBankAccountService BankAccountService
+@inject ITenantRateService TenantRateService
+@inject IRateTypeService RateTypeService
+@inject IInvoiceService InvoiceService
+@inject IAuthenticationService Auth
+@inject ICountryCatalog CountryCatalog
+@inject ILocationService Location
+@inject TimeZoneCountryMap TimeZones
+@inject ICurrencyCatalog Currencies
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthStateProvider
+@inject UserSession UserSession
+@inject ILocalStorageService LocalStorage
+@inject TenantSettingState SettingsState
+
+<PageTitle>e-Biller | Get started</PageTitle>
+
+<AuthorizeView>
+    <NotAuthorized>
+        <RedirectToLogin />
+    </NotAuthorized>
+    <Authorized>
+        @if (_loading)
+        {
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Class="my-8 d-block mx-auto" />
+        }
+        else if (_loadError is not null)
+        {
+            <MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                    <MudStack Spacing="2">
+                        <MudText>@_loadError</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ReloadAsync">Try again</MudButton>
+                    </MudStack>
+                </MudAlert>
+            </MudContainer>
+        }
+        else
+        {
+            <div class="my-4">
+                <MudText Typo="Typo.h3" Class="mb-4">Get started</MudText>
+
+                <MudPaper Outlined="true" Elevation="0" Class="pa-3 mb-4">
+                    <MudStack Row="true" Spacing="2" Class="flex-wrap">
+                        @for (int i = 1; i <= 6; i++)
+                        {
+                            int index = i;
+                            <MudChip T="string" Size="Size.Small"
+                                     Color="@StepColor(index)"
+                                     Variant="@(index == _step ? Variant.Filled : Variant.Outlined)"
+                                     OnClick="@(() => GoToStepAsync(index))"
+                                     Disabled="@(!CanVisit(index))">
+                                @($"{index}. {StepTitle(index)}")
+                            </MudChip>
+                        }
+                    </MudStack>
+                </MudPaper>
+
+                <MudPaper Class="pa-4">
+                    @if (_step == 1)
+                    {
+                        <MudText Typo="Typo.h5" Class="mb-3">Contact</MudText>
+
+                        <EditForm @ref="_contactForm" Model="@_contact" Context="contactEdit">
+                            <DataAnnotationsValidator />
+                            <ContactCapture Model="@_contact" ShowTitle="false" />
+                        </EditForm>
+
+                        @if (_showLocation)
+                        {
+                            <MudText Typo="Typo.h6" Color="Color.Primary" Class="mt-4 mb-2">Location</MudText>
+
+                            <ZoneField @ref="_zoneField"
+                                       CountryIso="@_countryIso"
+                                       CountryIsoChanged="OnCountryChanged"
+                                       TimeZoneId="@_timeZoneId"
+                                       TimeZoneIdChanged="OnTimeZoneChanged"
+                                       SuggestedTimeZoneId="@_suggestedTimeZoneId"
+                                       Label="Location"
+                                       CountryHelperText="Country"
+                                       TimeZoneHelperText="Time zone" />
+                        }
+                        else
+                        {
+                            <MudPaper Outlined="true" Elevation="0" Class="pa-3 mt-4">
+                                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                                    <MudStack Spacing="0">
+                                        <MudText Typo="Typo.subtitle2">Location</MudText>
+                                        <MudText Typo="Typo.body2">@LocationSummary</MudText>
+                                    </MudStack>
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary"
+                                               OnClick="EditLocation">Change</MudButton>
+                                </MudStack>
+                            </MudPaper>
+                        }
+
+                        <MudGrid Class="mt-4">
+                            <MudItem xs="12" sm="6">
+                                <MudSelect T="TaxScheme?" Label="Tax type" ShrinkLabel="true"
+                                           Placeholder="Not specified"
+                                           Value="@_taxScheme"
+                                           ValueChanged="OnTaxSchemeChanged">
+                                    @foreach (var scheme in Enum.GetValues<TaxScheme>())
+                                    {
+                                        <MudSelectItem T="TaxScheme?" Value="@scheme">@SchemeLabel(scheme)</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+
+                            <MudItem xs="12" sm="6">
+                                <MudNumericField T="decimal?" Label="Default tax rate (%)" ShrinkLabel="true"
+                                                 Value="@_taxRate"
+                                                 ValueChanged="OnTaxRateChanged"
+                                                 Min="0" Max="100" Step="0.01m" />
+                            </MudItem>
+                        </MudGrid>
+                    }
+                    else if (_step == 2)
+                    {
+                        <MudText Typo="Typo.h5" Class="mb-3">Business</MudText>
+
+                        <CompanyForm @ref="_companyForm" Model="@_company"
+                                     ShowTitle="false"
+                                     ShowIndependentToggle="true"
+                                     ShowTaxSettings="true"
+                                     DefaultTaxScheme="@(_settings?.theTaxScheme ?? _taxScheme)" />
+                    }
+                    else if (_step == 3)
+                    {
+                        <MudText Typo="Typo.h5" Class="mb-3">Banking</MudText>
+
+                        <BankAccountForm @ref="_bankForm" Model="@_bank" />
+                    }
+                    else if (_step == 4)
+                    {
+                        <MudText Typo="Typo.h5" Class="mb-3">Client</MudText>
+
+                        <CompanyForm @ref="_clientForm" Model="@_client"
+                                     Title="Client details"
+                                     ShowTitle="false"
+                                     ShowLogo="false"
+                                     ShowBillingContact="true"
+                                     ShowTaxSettings="false"
+                                     ShowIndependentToggle="false"
+                                     NameLabel="Client name"
+                                     NameHelperText="The business or person you invoice." />
+                    }
+                    else if (_step == 5)
+                    {
+                        <MudText Typo="Typo.h5" Class="mb-3">Rate</MudText>
+
+                        @if (_savedRate is not null)
+                        {
+                            <MudPaper Outlined="true" Elevation="0" Class="pa-4">
+                                <MudText Typo="Typo.subtitle2">Rate captured</MudText>
+                                <MudText Typo="Typo.h5" Class="mt-1">@RateSummary(_savedRate)</MudText>
+                            </MudPaper>
+
+                            <MudButton Variant="Variant.Text" Color="Color.Primary" Class="mt-2"
+                                       OnClick="CaptureAnotherRate">
+                                Capture another rate
+                            </MudButton>
+                        }
+                        else
+                        {
+                            <TenantRateForm @ref="_rateForm" Model="@_rate"
+                                            ShowTitle="false"
+                                            ShowTax="_issuerTaxRegistered"
+                                            TaxRate="_defaultTaxRate"
+                                            MinorUnits="_minorUnits"
+                                            CurrencySymbol="@_currencySymbol" />
+                        }
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.h5" Class="mb-3">Invoice</MudText>
+
+                        @if (_clientId is null || _clientContactId is null)
+                        {
+                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
+                                <MudStack Spacing="2">
+                                    <MudText>Choose a client first.</MudText>
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary"
+                                               OnClick="@(() => _step = 4)">Client</MudButton>
+                                </MudStack>
+                            </MudAlert>
+                        }
+                        else if (_savedRate is null)
+                        {
+                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
+                                <MudStack Spacing="2">
+                                    <MudText>Choose a rate first.</MudText>
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary"
+                                               OnClick="@(() => _step = 5)">Rate</MudButton>
+                                </MudStack>
+                            </MudAlert>
+                        }
+                        else
+                        {
+                            <MudPaper Outlined="true" Elevation="0" Class="pa-3 mb-4">
+                                <MudText Typo="Typo.subtitle2">Client</MudText>
+                                <MudText Typo="Typo.body1">@_client.Name</MudText>
+                                <MudText Typo="Typo.body2">@ContactName(_client.BillingContact)</MudText>
+
+                                <MudText Typo="Typo.subtitle2" Class="mt-3">Rate</MudText>
+                                <MudText Typo="Typo.body1">@RateSummary(_savedRate)</MudText>
+
+                                @if (_issuerTaxRegistered)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">
+                                        Tax is included at @(_defaultTaxRate.ToString("0.##"))%.
+                                    </MudText>
+                                }
+                            </MudPaper>
+
+                            <MudGrid>
+                                <MudItem xs="12">
+                                    <MudTextField Label="Description" ShrinkLabel="true"
+                                                  @bind-Value="_invoiceDescription" Immediate="true" />
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    <MudNumericField T="decimal?" Label="Quantity" ShrinkLabel="true"
+                                                     @bind-Value="_invoiceQty"
+                                                     Min="0.01m" Step="0.01m" />
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    <MudDatePicker Label="Invoice date" ShrinkLabel="true"
+                                                   @bind-Date="_invoiceDate" />
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    <MudTextField Label="Invoice number" ShrinkLabel="true"
+                                                  Value="@(_nextNumber ?? "Automatic")" ReadOnly="true" />
+                                </MudItem>
+                            </MudGrid>
+
+                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mt-3">
+                                <MudText Typo="Typo.subtitle1">Total</MudText>
+                                <MudText Typo="Typo.h5" Color="Color.Primary">@Total</MudText>
+                            </MudStack>
+                        }
+                    }
+
+                    @if (_stepError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mt-4">
+                            @_stepError
+                        </MudAlert>
+                    }
+
+                    <div @onmousedown="NoOp" @onmousedown:preventDefault>
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center"
+                                  Class="mt-5 flex-wrap">
+                            <MudStack Row="true" Spacing="1">
+                                @if (_step > 1)
+                                {
+                                    <MudButton StartIcon="@Icons.Material.Filled.ArrowBack"
+                                               OnClick="Back" Disabled="_busy">Back</MudButton>
+                                }
+
+                                @if (_step >= 3)
+                                {
+                                    <MudButton OnClick="FinishLater" Disabled="_busy">Later</MudButton>
+                                }
+                            </MudStack>
+
+                            <MudStack Row="true" Spacing="1">
+                                @if (_step is 3 or 4 or 5)
+                                {
+                                    <MudButton OnClick="Skip" Disabled="_busy">Skip</MudButton>
+                                }
+
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                           OnClick="Next" Disabled="_busy || !CanContinue">
+                                    @if (_busy)
+                                    {
+                                        <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+                                        <MudText>Busy</MudText>
+                                    }
+                                    else
+                                    {
+                                        <MudText>@NextLabel</MudText>
+                                    }
+                                </MudButton>
+                            </MudStack>
+                        </MudStack>
+                    </div>
+                </MudPaper>
+            </div>
+        }
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    private const string ClientKey = "biller.getStarted.clientId";
+    private const string ClientContactKey = "biller.getStarted.clientContactId";
+    private const string RateKey = "biller.getStarted.rateId";
+
+    /// <summary>
+    /// The step in the URL, so a refresh or a bookmark resumes where the user was.
+    /// It is a hint: the essentials still win if they are missing.
+    /// </summary>
+    [Parameter, SupplyParameterFromQuery(Name = "step")]
+    public int? Step { get; set; }
+
+    private bool _loading = true;
+    private bool _busy;
+    private string? _loadError;
+    private string? _stepError;
+    private int _step = 1;
+
+    // Step 1
+    private Contact _contact = new();
+    private TenantSetting? _settings;
+    private UserProfile? _profile;
+    private EditForm? _contactForm;
+    private ZoneField? _zoneField;
+    private bool _showLocation;
+    private bool _locationEdited;
+    private string? _countryIso;
+    private string? _timeZoneId;
+    private string? _suggestedTimeZoneId;
+    private TaxScheme? _taxScheme;
+    private decimal? _taxRate;
+    private bool _taxRateTouched;
+    private bool _taxSchemeTouched;
+
+    // Step 2
+    private Company _company = new();
+    private CompanyForm? _companyForm;
+    private string? _originalCompanyCountry;
+    private long? _prefilledCompanyPhone;
+
+    // Step 3
+    private BankAccount _bank = new() { IsDefault = true };
+    private BankAccountForm? _bankForm;
+
+    // Step 4
+    private Company _client = new() { BillingContact = new Contact() };
+    private CompanyForm? _clientForm;
+    private int? _clientId;
+    private int? _clientContactId;
+
+    // Step 5
+    private TenantRate _rate = new();
+    private TenantRateForm? _rateForm;
+    private TenantRate? _savedRate;
+    private int? _rateId;
+    private int? _replacingRateId;
+    private IReadOnlyDictionary<int, string> _rateTypes = new Dictionary<int, string>();
+
+    // Step 6
+    private string _invoiceDescription = "Services";
+    private decimal? _invoiceQty = 1m;
+    private DateTime? _invoiceDate;
+    private string? _nextNumber;
+
+    private bool _issuerTaxRegistered;
+    private decimal _defaultTaxRate;
+    private int _minorUnits = 2;
+    private string _currencySymbol = "R";
+
+    private bool CanContinue => _step != 6 || CanCreateInvoice;
+    private bool CanCreateInvoice => _clientId is not null && _clientContactId is not null && _savedRate is not null;
+
+    private string NextLabel => _step switch
+    {
+        6 => "Preview invoice",
+        _ => "Continue"
+    };
+
+    private string LocationSummary
+    {
+        get
+        {
+            string? country = CountryCatalog.FindByIso(_countryIso)?.Name;
+            string? zone = string.IsNullOrWhiteSpace(_timeZoneId) ? null : TimeZoneDisplay.Label(_timeZoneId);
+            string text = string.Join(" · ", new[] { country, zone }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            return string.IsNullOrWhiteSpace(text) ? "Not set" : text;
+        }
+    }
+
+    private string Total
+        => Money((_savedRate?.RateIncl ?? 0m) * (_invoiceQty ?? 1m));
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _loadError = null;
+        _stepError = null;
+
+        if (!await Onboarding.EnsureLoadedAsync(force: true))
+        {
+            _loadError = Onboarding.Error ?? "We could not load your workspace. Please sign in again.";
+            _loading = false;
+            return;
+        }
+
+        if (!Onboarding.IsAuthenticated)
+        {
+            _loadError = "Please sign in to continue.";
+            _loading = false;
+            return;
+        }
+
+        try
+        {
+            await LoadModelsAsync();
+
+            bool essentialsMissing = Onboarding.Tenant?.ContactID is null
+                                     || Onboarding.Tenant?.CompanyID is null;
+
+            _step = Step is >= 1 and <= 6 && (!essentialsMissing || Step <= 2)
+                ? Step.Value
+                : Onboarding.Tenant?.ContactID is null ? 1
+                : Onboarding.Tenant?.CompanyID is null ? 2
+                : 3;
+
+            await OnStepEnteredAsync();
+            _loading = false;
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"We could not prepare the wizard. ({ex.Message})";
+            _loading = false;
+        }
+    }
+
+    private async Task LoadModelsAsync()
+    {
+        Tenant tenant = Onboarding.Tenant!;
+
+        _settings = SettingsState.Current ?? Onboarding.Settings;
+        if (_settings is null)
+        {
+            var settings = await TenantSettingService.GetForTenantAsync();
+            if (settings.Successful)
+                _settings = settings.Value;
+        }
+
+        if (_settings is null)
+            throw new InvalidOperationException("Your billing settings could not be prepared.");
+
+        SettingsState.Set(_settings);
+
+        _contact = tenant.Contact ?? new Contact { UserId = UserSession.UserId };
+        if (tenant.ContactID is int existingContactId && _contact.ID <= 0)
+        {
+            var loadedContact = await ContactService.GetOneAsync(existingContactId);
+            if (loadedContact.Successful && loadedContact.Value is Contact stored)
+                _contact = stored;
+            else
+                throw new InvalidOperationException("Your contact details could not be loaded.");
+        }
+
+        if (string.IsNullOrWhiteSpace(_contact.Email))
+            _contact.Email = await GetIdentityEmailAsync();
+
+        _company = tenant.Company ?? new Company();
+        if (tenant.CompanyID is int existingCompanyId && _company.ID <= 0)
+        {
+            var loadedCompany = await CompanyService.GetOneAsync(existingCompanyId);
+            if (loadedCompany.Successful && loadedCompany.Value is Company stored)
+                _company = stored;
+            else
+                throw new InvalidOperationException("Your business details could not be loaded.");
+        }
+
+        _originalCompanyCountry = _company.CountryCode;
+
+        _profile = await LoadProfileAsync();
+
+        bool profileHasCountry = !string.IsNullOrWhiteSpace(_profile?.PreferredCountryIso);
+        bool profileHasZone = !string.IsNullOrWhiteSpace(_profile?.PreferredTimeZoneId);
+
+        _countryIso = _profile?.PreferredCountryIso;
+        _timeZoneId = _profile?.PreferredTimeZoneId;
+
+        // The tenant settings row is also a location fact: ensure seeds it from
+        // the account or the host. A zone there is the business location even if
+        // the profile never captured one, so do not ask for it again.
+        if (string.IsNullOrWhiteSpace(_countryIso) && !string.IsNullOrWhiteSpace(_settings?.TimeZoneId))
+            _countryIso = TimeZones.FindCountry(_settings.TimeZoneId);
+
+        if (string.IsNullOrWhiteSpace(_timeZoneId) && !string.IsNullOrWhiteSpace(_settings?.TimeZoneId))
+            _timeZoneId = _settings.TimeZoneId;
+
+        // A detected hint fills whatever is still missing.
+        if (string.IsNullOrWhiteSpace(_countryIso) || string.IsNullOrWhiteSpace(_timeZoneId))
+            await DetectLocationAsync();
+
+        if (string.IsNullOrWhiteSpace(_countryIso) && !string.IsNullOrWhiteSpace(_timeZoneId))
+            _countryIso = TimeZones.FindCountry(_timeZoneId);
+
+        if (string.IsNullOrWhiteSpace(_timeZoneId) && !string.IsNullOrWhiteSpace(_countryIso)
+            && TimeZones.ZonesFor(_countryIso) is { Count: 1 } zones)
+        {
+            _timeZoneId = zones[0];
+        }
+
+        _showLocation = string.IsNullOrWhiteSpace(_countryIso)
+                        || string.IsNullOrWhiteSpace(_timeZoneId);
+
+        // When the location came from settings rather than the profile, save it
+        // back to the account preference so the two do not keep disagreeing.
+        if (!profileHasCountry || !profileHasZone)
+            _locationEdited = true;
+
+        CountryInfo? country = CountryCatalog.FindByIso(_countryIso);
+
+        _taxScheme = _settings?.theTaxScheme
+                      ?? (country is null ? null : TaxSchemeDefaults.ForCountry(country.Iso2));
+        _taxRate = _settings?.DefaultTaxRate
+                   ?? country?.StandardVatRate
+                   ?? 0m;
+
+        if (_company.ID == 0)
+        {
+            _company.CountryCode ??= _countryIso;
+            _company.AddressCountry ??= country?.Name;
+        }
+
+        _issuerTaxRegistered = _company.TaxSchemeID is not null;
+        _defaultTaxRate = _settings?.DefaultTaxRate ?? _taxRate ?? 0m;
+        _minorUnits = _settings?.CurrencyMinorUnits ?? 2;
+        _currencySymbol = Currencies.Get(_settings?.CurrencyCode ?? "ZAR").Symbol;
+
+        var rateTypes = await RateTypeService.GetLookupAsync();
+        if (rateTypes.Successful && rateTypes.Value is not null)
+            _rateTypes = rateTypes.Value;
+
+        await LoadBankAsync();
+        await LoadClientDraftAsync();
+        await LoadRateDraftAsync();
+
+        _invoiceDate ??= TodayIn(_settings?.TimeZoneId);
+        _invoiceDescription = _savedRate is null
+            ? _invoiceDescription
+            : RateTypeName(_savedRate.RateTypeID);
+    }
+
+    private async Task<UserProfile?> LoadProfileAsync()
+    {
+        if (UserSession.UserId is not long userId)
+            return null;
+
+        try
+        {
+            var profile = await Auth.GetUserProfileAsync(userId.ToString());
+            return profile.Successful ? profile.Value : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private async Task DetectLocationAsync()
+    {
+        try
+        {
+            var hint = await Location.GetLocationAsync();
+            _suggestedTimeZoneId = hint.TimeZoneId;
+
+            if (string.IsNullOrWhiteSpace(_timeZoneId) && !string.IsNullOrWhiteSpace(hint.TimeZoneId))
+                _timeZoneId = hint.TimeZoneId;
+
+            if (string.IsNullOrWhiteSpace(_countryIso)
+                && hint.Source is LocationSource.RequestHeader or LocationSource.BrowserTimeZone)
+            {
+                _countryIso = CountryCatalog.FindByIso(hint.IsoCountry)?.Iso2;
+            }
+        }
+        catch
+        {
+            // A hint that cannot be resolved is simply not a hint.
+        }
+    }
+
+    private async Task LoadBankAsync()
+    {
+        try
+        {
+            var result = await BankAccountService.GetAllAsync();
+            var accounts = result.Successful && result.Value is BankAccount[] rows
+                ? rows.Where(account => account.Active != false).ToList()
+                : new List<BankAccount>();
+
+            var current = accounts.FirstOrDefault(account => account.IsDefault == true)
+                          ?? accounts.FirstOrDefault();
+
+            _bank = current is null
+                ? new BankAccount { IsDefault = true }
+                : CloneBank(current);
+        }
+        catch
+        {
+            _bank = new BankAccount { IsDefault = true };
+        }
+    }
+
+    private async Task LoadClientDraftAsync()
+    {
+        try
+        {
+            int clientId = await LocalStorage.GetItemAsync<int>(ClientKey);
+            int contactId = await LocalStorage.GetItemAsync<int>(ClientContactKey);
+
+            if (clientId <= 0)
+                return;
+
+            var result = await CompanyService.GetOneAsync(clientId);
+            if (!result.Successful || result.Value is not Company client)
+            {
+                await LocalStorage.RemoveItemAsync(ClientKey);
+                await LocalStorage.RemoveItemAsync(ClientContactKey);
+                return;
+            }
+
+            client.BillingContact ??= result.Value.BillingContact;
+
+            int lookupContactId = contactId > 0 ? contactId : client.BillingContactID ?? 0;
+            if (client.BillingContact is null && lookupContactId > 0)
+            {
+                var contact = await ContactService.GetOneAsync(lookupContactId);
+                if (contact.Successful && contact.Value is Contact loaded)
+                    client.BillingContact = loaded;
+            }
+
+            client.BillingContact ??= new Contact();
+            _client = client;
+            _clientId = client.ID;
+            _clientContactId = client.BillingContactID ?? (lookupContactId > 0 ? lookupContactId : null);
+        }
+        catch
+        {
+            // A draft that cannot be read is simply a fresh start.
+        }
+    }
+
+    private async Task LoadRateDraftAsync()
+    {
+        try
+        {
+            int rateId = await LocalStorage.GetItemAsync<int>(RateKey);
+            if (rateId <= 0)
+                return;
+
+            var result = await TenantRateService.GetOneAsync(rateId);
+            if (!result.Successful || result.Value is not TenantRate rate)
+            {
+                await LocalStorage.RemoveItemAsync(RateKey);
+                return;
+            }
+
+            _savedRate = rate;
+            _rateId = rate.ID;
+            _rate = CloneRate(rate);
+        }
+        catch
+        {
+            // As above: start from a blank rate.
+        }
+    }
+
+    private async Task Next()
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        _stepError = null;
+
+        try
+        {
+            bool saved = _step switch
+            {
+                1 => await SaveContactAsync(),
+                2 => await SaveCompanyAsync(),
+                3 => await SaveBankAsync(),
+                4 => await SaveClientAsync(),
+                5 => await SaveRateAsync(),
+                _ => await CreateInvoiceAsync()
+            };
+
+            if (!saved)
+                return;
+
+            if (_step < 6)
+                await SetStepAsync(_step + 1);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Back()
+    {
+        if (_step > 1)
+            await SetStepAsync(_step - 1);
+    }
+
+    /// <summary>
+    /// Keeps the focused input focused while a navigation button is pressed. Without
+    /// this, blur validation can insert an error and shift the layout between mouse
+    /// down and mouse up, so the click never lands.
+    /// </summary>
+    private static void NoOp() { }
+
+    private async Task Skip()
+    {
+        if (_step >= 3 && _step < 6)
+        {
+            _stepError = null;
+            await SetStepAsync(_step + 1);
+        }
+    }
+
+    private async Task GoToStepAsync(int step) => await SetStepAsync(step);
+
+    private async Task SetStepAsync(int step)
+    {
+        if (step < 1 || step > 6 || !CanVisit(step))
+            return;
+
+        _step = step;
+        Step = step;
+        Nav.NavigateTo($"/get-started?step={step}", replace: true);
+        await OnStepEnteredAsync();
+    }
+
+    private async Task FinishLater()
+    {
+        await ClearDraftAsync();
+        Nav.NavigateTo("/");
+    }
+
+    private async Task OnStepEnteredAsync()
+    {
+        _stepError = null;
+
+        if (_step == 2)
+            PrefillCompanyPhoneFromContact();
+
+        if (_step == 6)
+        {
+            _invoiceDate ??= TodayIn(_settings?.TimeZoneId);
+
+            if (_savedRate is not null)
+                _invoiceDescription = RateTypeName(_savedRate.RateTypeID);
+
+            await PeekNumberAsync();
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// The business phone is usually the same number the user just captured for
+    /// themselves. Fill an empty company phone, and refresh it if the contact phone
+    /// changed after the wizard had already prefilled it. A deliberately different
+    /// business phone is never overwritten.
+    /// </summary>
+    private void PrefillCompanyPhoneFromContact()
+    {
+        if (_contact.CellPhone is not long contactPhone || contactPhone <= 0)
+            return;
+
+        if (_company.Phone is null)
+        {
+            _company.Phone = contactPhone;
+            _prefilledCompanyPhone = contactPhone;
+            return;
+        }
+
+        if (_prefilledCompanyPhone is long previous && _company.Phone == previous)
+        {
+            _company.Phone = contactPhone;
+            _prefilledCompanyPhone = contactPhone;
+        }
+    }
+
+    private async Task PeekNumberAsync()
+    {
+        _nextNumber = null;
+
+        try
+        {
+            var result = await InvoiceService.PeekInvoiceNumberAsync();
+            if (result.Successful && result.Value is InvoiceNumberPreview preview)
+                _nextNumber = preview.Number;
+        }
+        catch
+        {
+            // The server allocates a number on save even when the peek fails.
+        }
+    }
+
+    private async Task<bool> SaveContactAsync()
+    {
+        if (_contactForm?.EditContext is not { } contactContext || !contactContext.Validate())
+        {
+            _stepError = "Complete the highlighted contact details.";
+            return false;
+        }
+
+        if (_showLocation || _locationEdited)
+        {
+            if (string.IsNullOrWhiteSpace(_countryIso))
+            {
+                _stepError = "Choose your country.";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(_timeZoneId))
+            {
+                _stepError = "Choose your time zone.";
+                return false;
+            }
+        }
+
+        if (_taxScheme is null)
+        {
+            _stepError = "Choose a tax type.";
+            return false;
+        }
+
+        if (_taxRate is null or < 0 or > 100)
+        {
+            _stepError = "Enter a tax rate between 0 and 100.";
+            return false;
+        }
+
+        try
+        {
+            var contactSave = _contact.ID > 0
+                ? await ContactService.UpdateAsync(_contact)
+                : await ContactService.CreateAsync(_contact);
+
+            if (!contactSave.Successful || contactSave.Value is not Contact savedContact)
+            {
+                _stepError = Describe(contactSave, "Contact details could not be saved.");
+                return false;
+            }
+
+            _contact = savedContact;
+
+            bool settingsNew = _settings is null;
+            _settings ??= new TenantSetting();
+            bool locationChanged = _showLocation || _locationEdited || settingsNew;
+
+            CountryInfo? country = CountryCatalog.FindByIso(_countryIso);
+
+            // A profile edit must not silently reset a currency or time zone the
+            // tenant chose in Settings. Only a captured or changed location may.
+            // A blank settings value is not a choice, so fill it from the resolved
+            // location in either case.
+            if (string.IsNullOrWhiteSpace(_settings.TimeZoneId) && !string.IsNullOrWhiteSpace(_timeZoneId))
+                _settings.TimeZoneId = _timeZoneId;
+
+            if (locationChanged)
+            {
+                if (country is not null)
+                {
+                    _settings.TimeZoneId = _timeZoneId ?? _settings.TimeZoneId;
+                    if (!string.IsNullOrWhiteSpace(country.CurrencyCode))
+                    {
+                        _settings.CurrencyCode = country.CurrencyCode;
+                        _settings.CurrencyMinorUnits = (short)country.CurrencyMinorUnits;
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(_timeZoneId))
+                {
+                    _settings.TimeZoneId = _timeZoneId;
+                }
+            }
+
+            if (!_taxRateTouched)
+            {
+                _settings.DefaultTaxRate = _taxRate
+                    ?? country?.StandardVatRate
+                    ?? 0m;
+            }
+            else
+            {
+                _settings.DefaultTaxRate = _taxRate ?? 0m;
+            }
+
+            if (!_taxSchemeTouched)
+            {
+                _settings.theTaxScheme = _taxScheme
+                    ?? (country is null ? null : TaxSchemeDefaults.ForCountry(country.Iso2));
+            }
+            else
+            {
+                _settings.theTaxScheme = _taxScheme;
+            }
+
+            var settingsSave = await TenantSettingService.SaveAsync(_settings);
+            if (!settingsSave.Successful || settingsSave.Value is not TenantSetting savedSettings)
+            {
+                _stepError = Describe(settingsSave, "Billing settings could not be saved.");
+                return false;
+            }
+
+            _settings = savedSettings;
+            SettingsState.Set(savedSettings);
+            _defaultTaxRate = savedSettings.DefaultTaxRate ?? 0m;
+            _minorUnits = savedSettings.CurrencyMinorUnits ?? 2;
+            _currencySymbol = Currencies.Get(savedSettings.CurrencyCode ?? "ZAR").Symbol;
+
+            if (_showLocation || _locationEdited)
+            {
+                _profile ??= await LoadProfileAsync();
+
+                if (_profile is null)
+                {
+                    _stepError = "Your account profile could not be read, so the location was not saved.";
+                    return false;
+                }
+
+                _profile.PreferredCountryIso = _countryIso;
+                _profile.PreferredTimeZoneId = _timeZoneId;
+
+                var profileSave = await Auth.UpdateUserProfileAsync(_profile);
+                if (!profileSave.Successful)
+                {
+                    _stepError = Describe(profileSave, "Your location could not be saved.");
+                    return false;
+                }
+            }
+
+            var attach = await TenantService.AttachProfileAsync(
+                savedContact.ID,
+                Onboarding.Tenant?.CompanyID);
+
+            if (!attach.Successful || attach.Value is not Tenant tenant)
+            {
+                _stepError = Describe(attach, "The contact could not be attached to your workspace.");
+                return false;
+            }
+
+            UserSession.UpdateTenant(tenant.ID);
+
+            if (!await Onboarding.EnsureLoadedAsync(force: true))
+            {
+                _stepError = Onboarding.Error ?? "The workspace could not be refreshed. Please try again.";
+                return false;
+            }
+
+            _settings = SettingsState.Current ?? Onboarding.Settings ?? _settings;
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _stepError = $"The contact could not be saved. ({ex.Message})";
+            return false;
+        }
+    }
+
+    private async Task<bool> SaveCompanyAsync()
+    {
+        if (_companyForm is null || !_companyForm.Validate())
+        {
+            _stepError = "Complete the highlighted business details.";
+            return false;
+        }
+
+        if (!await _companyForm.CommitLogoAsync())
+        {
+            _stepError = "The logo upload failed, so nothing was saved. Reselect the logo and try again.";
+            return false;
+        }
+
+        try
+        {
+            var save = _company.ID > 0
+                ? await CompanyService.UpdateAsync(_company)
+                : await CompanyService.CreateAsync(_company);
+
+            if (!save.Successful || save.Value is not Company company)
+            {
+                _stepError = Describe(save, "The business details could not be saved.");
+                return false;
+            }
+
+            company.LogoImage ??= _company.LogoImage;
+            await _companyForm.FinalizeLogoAsync();
+            _company = company;
+
+            await ReconcileSettingsWithBusinessAsync(company);
+
+            var attach = await TenantService.AttachProfileAsync(
+                _contact.ID > 0 ? _contact.ID : Onboarding.Tenant?.ContactID,
+                company.ID);
+
+            if (!attach.Successful || attach.Value is not Tenant tenant)
+            {
+                _stepError = Describe(attach, "The business could not be attached to your workspace.");
+                return false;
+            }
+
+            UserSession.UpdateTenant(tenant.ID);
+
+            if (!await Onboarding.EnsureLoadedAsync(force: true))
+            {
+                _stepError = Onboarding.Error ?? "The workspace could not be refreshed. Please try again.";
+                return false;
+            }
+
+            _settings = SettingsState.Current ?? Onboarding.Settings ?? _settings;
+
+            _issuerTaxRegistered = company.TaxSchemeID is not null;
+            _defaultTaxRate = _settings?.DefaultTaxRate ?? _defaultTaxRate;
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _stepError = $"The business details could not be saved. ({ex.Message})";
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The business country is the authority for tax and currency. When the user
+    /// has not overridden the rate, page 2 re-infers it; a scheme chosen on the
+    /// company (when registered) becomes the tenant default too.
+    /// </summary>
+    private async Task ReconcileSettingsWithBusinessAsync(Company company)
+    {
+        if (_settings is null)
+            return;
+
+        CountryInfo? country = CountryCatalog.FindByIso(company.CountryCode)
+                               ?? CountryCatalog.FindByName(company.AddressCountry);
+
+        bool countryChanged = !string.Equals(
+            _originalCompanyCountry, company.CountryCode, StringComparison.OrdinalIgnoreCase);
+
+        if (countryChanged && country is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(country.CurrencyCode))
+            {
+                _settings.CurrencyCode = country.CurrencyCode;
+                _settings.CurrencyMinorUnits = (short)country.CurrencyMinorUnits;
+            }
+
+            if (!_taxRateTouched && country.StandardVatRate is decimal rate)
+                _settings.DefaultTaxRate = decimal.Round(rate, 2, MidpointRounding.AwayFromZero);
+        }
+
+        if (company.TaxSchemeID is not null)
+            _settings.TaxSchemeID = company.TaxSchemeID;
+        else if (countryChanged && !_taxSchemeTouched && country is not null)
+            _settings.theTaxScheme = TaxSchemeDefaults.ForCountry(country.Iso2);
+
+        _originalCompanyCountry = company.CountryCode;
+
+        var save = await TenantSettingService.SaveAsync(_settings);
+        if (save.Successful && save.Value is TenantSetting saved)
+        {
+            _settings = saved;
+            SettingsState.Set(saved);
+        }
+    }
+
+    private async Task<bool> SaveBankAsync()
+    {
+        // Banking is optional. An untouched form is a skip, not a validation
+        // failure — otherwise a focused-but-empty field can block Continue.
+        if (IsBankFormEmpty())
+            return true;
+
+        if (_bankForm is null || !_bankForm.Validate())
+        {
+            _stepError = "Complete the highlighted banking details, or skip this step.";
+            return false;
+        }
+
+        if (_bank.ID == 0 && _bank.IsDefault != true)
+            _bank.IsDefault = true;
+
+        try
+        {
+            var save = _bank.ID > 0
+                ? await BankAccountService.UpdateAsync(_bank)
+                : await BankAccountService.CreateAsync(_bank);
+
+            if (!save.Successful || save.Value is not BankAccount account)
+            {
+                _stepError = Describe(save, "The bank account could not be saved.");
+                return false;
+            }
+
+            _bank = CloneBank(account);
+            Snackbar.Add("Banking details saved.", Severity.Success);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _stepError = $"The bank account could not be saved. ({ex.Message})";
+            return false;
+        }
+    }
+
+    private bool IsBankFormEmpty()
+        => string.IsNullOrWhiteSpace(_bank.AccountName)
+           && string.IsNullOrWhiteSpace(_bank.BankName)
+           && string.IsNullOrWhiteSpace(_bank.AccountNumber)
+           && string.IsNullOrWhiteSpace(_bank.BranchCode)
+           && string.IsNullOrWhiteSpace(_bank.AccountType)
+           && string.IsNullOrWhiteSpace(_bank.SwiftCode);
+
+    private async Task<bool> SaveClientAsync()
+    {
+        if (_clientForm is null || !_clientForm.Validate())
+        {
+            _stepError = "Complete the highlighted client details, or skip this step.";
+            return false;
+        }
+
+        try
+        {
+            var contact = _client.BillingContact ?? new Contact();
+
+            var contactSave = contact.ID > 0
+                ? await ContactService.UpdateAsync(contact)
+                : await ContactService.CreateAsync(contact);
+
+            if (!contactSave.Successful || contactSave.Value is not Contact savedContact)
+            {
+                _stepError = Describe(contactSave, "The billing contact could not be saved.");
+                return false;
+            }
+
+            _client.BillingContactID = savedContact.ID;
+            _client.BillingContact = savedContact;
+
+            var save = _client.ID > 0
+                ? await CompanyService.UpdateAsync(_client)
+                : await CompanyService.CreateAsync(_client);
+
+            if (!save.Successful || save.Value is not Company client)
+            {
+                _stepError = Describe(save, "The client could not be saved.");
+                return false;
+            }
+
+            client.BillingContact ??= savedContact;
+            client.BillingContactID ??= savedContact.ID;
+
+            _client = client;
+            _clientId = client.ID;
+            _clientContactId = savedContact.ID;
+
+            await StoreDraftAsync();
+            Snackbar.Add("Client saved.", Severity.Success);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _stepError = $"The client could not be saved. ({ex.Message})";
+            return false;
+        }
+    }
+
+    private async Task<bool> SaveRateAsync()
+    {
+        if (_savedRate is not null)
+            return true;
+
+        if (_rateForm is null || !_rateForm.Validate())
+        {
+            _stepError = "Complete the highlighted rate details, or skip this step.";
+            return false;
+        }
+
+        try
+        {
+            var save = await TenantRateService.CreateAsync(_rate);
+            if (!save.Successful || save.Value is not TenantRate rate)
+            {
+                _stepError = Describe(save, "The rate could not be captured.");
+                return false;
+            }
+
+            _savedRate = rate;
+            _rateId = rate.ID;
+            _rate = CloneRate(rate);
+
+            if (_replacingRateId is int oldId && oldId != rate.ID)
+            {
+                try
+                {
+                    await TenantRateService.DeleteOrDeactivateAsync(oldId);
+                }
+                catch
+                {
+                    // The old rate is history; failing to retire it must not fail the capture.
+                }
+                _replacingRateId = null;
+            }
+
+            await StoreDraftAsync();
+            _invoiceDescription = RateTypeName(rate.RateTypeID);
+            Snackbar.Add("Rate captured.", Severity.Success);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _stepError = $"The rate could not be captured. ({ex.Message})";
+            return false;
+        }
+    }
+
+    private async Task<bool> CreateInvoiceAsync()
+    {
+        if (!CanCreateInvoice || _savedRate is null || _clientId is null || _clientContactId is null)
+        {
+            _stepError = "A client and a rate are needed before the first invoice can be created.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(_invoiceDescription))
+        {
+            _stepError = "Enter a description for the invoice line.";
+            return false;
+        }
+
+        if (_invoiceQty is null or <= 0)
+        {
+            _stepError = "Enter a quantity greater than zero.";
+            return false;
+        }
+
+        if (_invoiceDate is null)
+        {
+            _stepError = "Choose an invoice date.";
+            return false;
+        }
+
+        try
+        {
+            decimal taxRate = _issuerTaxRegistered ? _defaultTaxRate : 0m;
+
+            var invoice = new Invoice
+            {
+                InvoiceDate = _invoiceDate,
+                IssuedToContactID = _clientContactId.Value,
+                CompanyID = _clientId,
+                theInvoiceStatus = InvoiceStatus.Draft,
+                CurrencyCode = _settings?.CurrencyCode,
+                CurrencyMinorUnits = _settings?.CurrencyMinorUnits,
+                InvoiceNumber = _nextNumber,
+                PaymentRef = _nextNumber,
+                InvoiceLines = new List<InvoiceLine>
+                {
+                    new()
+                    {
+                        Description = _invoiceDescription.Trim(),
+                        Qty = _invoiceQty,
+                        BilledRateIncl = _savedRate.RateIncl,
+                        TenantRateID = _savedRate.ID,
+                        RateTypeID = _savedRate.RateTypeID,
+                        TaxRate = taxRate
+                    }
+                }
+            };
+
+            var save = await InvoiceService.CreateAsync(invoice);
+            if (!save.Successful || save.Value is not Invoice saved)
+            {
+                _stepError = Describe(save, "The invoice draft could not be created.");
+                return false;
+            }
+
+            await ClearDraftAsync();
+            Nav.NavigateTo($"/invoice/{saved.ID}?preview=true");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _stepError = $"The invoice draft could not be created. ({ex.Message})";
+            return false;
+        }
+    }
+
+    private void EditLocation()
+    {
+        _locationEdited = true;
+        _showLocation = true;
+    }
+
+    private void OnCountryChanged(string? iso)
+    {
+        _locationEdited = true;
+        _countryIso = iso;
+
+        CountryInfo? country = CountryCatalog.FindByIso(iso);
+
+        if (!_taxSchemeTouched)
+            _taxScheme = country is null ? null : TaxSchemeDefaults.ForCountry(country.Iso2);
+
+        if (!_taxRateTouched)
+            _taxRate = country?.StandardVatRate ?? 0m;
+    }
+
+    private void OnTimeZoneChanged(string? zone)
+    {
+        _locationEdited = true;
+        _timeZoneId = zone;
+    }
+
+    private void OnTaxSchemeChanged(TaxScheme? scheme)
+    {
+        _taxSchemeTouched = true;
+        _taxScheme = scheme;
+    }
+
+    private void OnTaxRateChanged(decimal? rate)
+    {
+        _taxRateTouched = true;
+        _taxRate = rate;
+    }
+
+    private void CaptureAnotherRate()
+    {
+        _replacingRateId = _savedRate?.ID;
+        _savedRate = null;
+        _rateId = null;
+        _rate = new TenantRate();
+    }
+
+    private bool CanVisit(int index)
+    {
+        // Going back is always allowed. Step 2 becomes reachable as soon as the
+        // contact has been saved (which is what Next does); steps 3+ wait for both
+        // the contact and the company to be attached.
+        if (index <= _step)
+            return true;
+
+        if (index == 2)
+            return _contact.ID > 0 || Onboarding.Tenant?.ContactID is not null;
+
+        return index > 2
+               && Onboarding.Tenant?.ContactID is not null
+               && Onboarding.Tenant.CompanyID is not null;
+    }
+
+    private Color StepColor(int index)
+        => index < _step ? Color.Success : index == _step ? Color.Primary : Color.Default;
+
+    private static string StepTitle(int step) => step switch
+    {
+        1 => "Contact",
+        2 => "Business",
+        3 => "Banking",
+        4 => "Client",
+        5 => "Rate",
+        _ => "Invoice"
+    };
+
+    private static string SchemeLabel(TaxScheme scheme) => scheme switch
+    {
+        TaxScheme.Vat => "VAT",
+        TaxScheme.Gst => "GST",
+        TaxScheme.SalesTax => "Sales tax",
+        _ => "Other"
+    };
+
+    private string RateTypeName(short? rateTypeId)
+        => rateTypeId is short id && _rateTypes.TryGetValue(id, out var name) ? name : "Service";
+
+    private string RateSummary(TenantRate rate)
+        => $"{RateTypeName(rate.RateTypeID)} · {Money(rate.RateIncl ?? 0m)}";
+
+    private string ContactName(Contact? contact)
+        => contact is null
+            ? "No billing contact"
+            : string.Join(" ", new[] { contact.FirstName, contact.Surname }
+                .Where(part => !string.IsNullOrWhiteSpace(part)));
+
+    private string Money(decimal value)
+        => $"{_currencySymbol}{value.ToString("N" + Math.Clamp(_minorUnits, 0, 4))}";
+
+    private static DateTime TodayIn(string? zone)
+    {
+        if (!string.IsNullOrWhiteSpace(zone)
+            && TimeZoneInfo.TryFindSystemTimeZoneById(zone, out TimeZoneInfo? timeZone))
+        {
+            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone).Date;
+        }
+
+        return DateTime.Today;
+    }
+
+    private async Task<string?> GetIdentityEmailAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        var name = state.User?.Identity?.Name;
+
+        return string.IsNullOrWhiteSpace(name) || !name.Contains('@') ? null : name;
+    }
+
+    private async Task StoreDraftAsync()
+    {
+        try
+        {
+            if (_clientId is int clientId)
+                await LocalStorage.SetItemAsync(ClientKey, clientId);
+
+            if (_clientContactId is int contactId)
+                await LocalStorage.SetItemAsync(ClientContactKey, contactId);
+
+            if (_rateId is int rateId)
+                await LocalStorage.SetItemAsync(RateKey, rateId);
+        }
+        catch
+        {
+            // The rows are saved; a local resume hint is a convenience.
+        }
+    }
+
+    private async Task ClearDraftAsync()
+    {
+        try
+        {
+            await LocalStorage.RemoveItemAsync(ClientKey);
+            await LocalStorage.RemoveItemAsync(ClientContactKey);
+            await LocalStorage.RemoveItemAsync(RateKey);
+        }
+        catch
+        {
+            // Nothing depends on the hint being gone.
+        }
+    }
+
+    private static BankAccount CloneBank(BankAccount account) => new()
+    {
+        ID = account.ID,
+        TenantID = account.TenantID,
+        AccountName = account.AccountName,
+        BankName = account.BankName,
+        AccountNumber = account.AccountNumber,
+        BranchCode = account.BranchCode,
+        AccountType = account.AccountType,
+        SwiftCode = account.SwiftCode,
+        IsDefault = account.IsDefault,
+        Active = account.Active,
+        Version = account.Version
+    };
+
+    private static TenantRate CloneRate(TenantRate rate) => new()
+    {
+        ID = rate.ID,
+        TenantID = rate.TenantID,
+        RateTypeID = rate.RateTypeID,
+        CompanyID = rate.CompanyID,
+        ContactID = rate.ContactID,
+        RateIncl = rate.RateIncl,
+        Active = rate.Active,
+        CapturedOn = rate.CapturedOn,
+        Note = rate.Note,
+        Version = rate.Version
+    };
+
+    private static string Describe(Result result, string fallback)
+        => result.Errors.FirstOrDefault()
+            ?? (!string.IsNullOrWhiteSpace(result.Message) ? result.Message : fallback);
+}

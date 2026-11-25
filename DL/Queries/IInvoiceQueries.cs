@@ -54,6 +54,12 @@ namespace _0nline.Biller.DL.Queries
         Task<short?> IssuerTaxSchemeAsync();
 
         /// <summary>
+        /// Invoice counts grouped by status for the caller's tenant. The dashboard
+        /// reads a report, so it never has to load every invoice row.
+        /// </summary>
+        Task<IReadOnlyDictionary<short, int>> StatusCountsAsync();
+
+        /// <summary>
         /// Deletes the given lines of one invoice inside the caller's transaction. The
         /// invoice id is part of the predicate, so an id from another invoice matches
         /// nothing.

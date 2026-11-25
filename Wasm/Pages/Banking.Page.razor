@@ -37,10 +37,10 @@
 
         if (authState.User.Identity?.IsAuthenticated == true && UserSession.TenantId <= 0)
         {
-            // The profile page creates the workspace on first login, and the bank
-            // account is a child of it, so there is nothing to attach details to yet.
-            Snackbar.Add("Set up your profile first. Banking details belong to your workspace.", Severity.Info);
-            Nav.NavigateTo("/tenant");
+            // The wizard creates the workspace on first login, and the bank account is
+            // a child of it, so there is nothing to attach details to yet.
+            Snackbar.Add("Set up your workspace first. Banking details belong to it.", Severity.Info);
+            Nav.NavigateTo("/get-started");
             return;
         }
 

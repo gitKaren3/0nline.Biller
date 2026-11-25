@@ -1,10 +1,12 @@
 ﻿@inherits LayoutComponentBase
 @using Biller.Wasm.Client.Auth
+@using _0nline.Biller.Wasm.Client.State
 @inject AuthenticationStateProvider AuthStateProvider
 @inject ILocalStorageService LocalStorage
 @inject NavigationManager Nav
 @inject IThemeService ThemeService
 @inject UserSession UserSession
+@inject IOnboardingState Onboarding
 @inject ISnackbar Snackbar
 
 <MudThemeProvider Theme="@ThemeService.CurrentTheme" IsDarkMode="@ThemeService.IsDarkMode" />
@@ -117,7 +119,7 @@
         Snackbar.Add(message, Severity.Info);
         _ = Task.Delay(500).ContinueWith(_ =>
         {
-            Nav.NavigateTo("/tenant");
+            Nav.NavigateTo("/get-started");
         });
 
     }
@@ -141,6 +143,8 @@
         {
             await jwtProvider.NotifyUserLogoutAsync();                // notify Blazor   
         }
+
+        Onboarding.Reset();
 
         // Step 3: redirect to login page
         Nav.NavigateTo("/");

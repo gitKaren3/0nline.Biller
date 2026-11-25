@@ -91,12 +91,15 @@ The tenant is created immediately after login, before the Get Started form is sh
    token. `TenancyMiddleware` resolves the tenant from the `tenantId` claim, so the client
    must adopt that token before saving the profile.
 3. "Get Started" now means `ContactID is null || CompanyID is null`, not "no tenant".
+   The wizard lives at `/get-started` (see [`get-started.md`](get-started.md)); `/tenant`
+   is the profile editor and redirects to the wizard while the profile is incomplete.
 4. The form creates/updates its own `Contact` and `Company` (both are tenant rows), then
    calls `POST api/biller/tenant/attach` with their ids. The service verifies each row
    carries this tenant's `TenantID` before setting the pointers.
-5. The ensure step also creates the tenant's `TenantSetting` row (currency, time zone and
-   default tax rate) from the account's preferred country and zone. It is best-effort:
-   the settings read repairs a missing row, and first login must not be stranded by it.
+5. The ensure step also creates the tenant's `TenantSetting` row (currency, time zone,
+   default tax rate and default tax scheme) from the account's preferred country and
+   zone. It is best-effort: the settings read repairs a missing row, and first login
+   must not be stranded by it.
 
 `register`, `createorupdate` and `foruser/{userid}` remain for compatibility, but the
 body `UserId`/`ID` is ignored, `register` is just `ensure`, and `foruser` only answers for

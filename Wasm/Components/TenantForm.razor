@@ -1,4 +1,5 @@
 @using System.ComponentModel.DataAnnotations
+@using _0nline.Biller.DL.Contract.Enums
 @inject ISnackbar Snackbar
 @inject ITenantService TenantService
 @inject IContactService ContactService
@@ -21,7 +22,8 @@ else
         <ContactCapture Model="@contactmodel" Title="Contact Details" />
     </EditForm>
 
-    <CompanyForm @ref="_companyCapture" Model="@companymodel" ShowIndependentToggle="true" />
+    <CompanyForm @ref="_companyCapture" Model="@companymodel" ShowIndependentToggle="true"
+                 DefaultTaxScheme="_defaultTaxScheme" />
 
     <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-6">
         <MudButton Variant="Variant.Filled" Color="Color.Primary"
@@ -57,6 +59,7 @@ else
     private Tenant tenantmodel = new();
     private Contact contactmodel = new();
     private Company companymodel = new();
+    private TaxScheme? _defaultTaxScheme;
 
     protected override async Task OnInitializedAsync()
     {
@@ -89,6 +92,22 @@ else
             {
                 companymodel.AddressCountry = country.Name;
                 companymodel.CountryCode = country.Iso2;
+            }
+        }
+
+        // The tenant-level default scheme is the first choice on the company form;
+        // it is optional because a host (the test harness) may not register settings.
+        if (Services.GetService(typeof(ITenantSettingService)) is ITenantSettingService settings)
+        {
+            try
+            {
+                var result = await settings.GetForTenantAsync();
+                if (result.Successful)
+                    _defaultTaxScheme = result.Value?.theTaxScheme;
+            }
+            catch
+            {
+                // The country fallback in the form is still a valid first choice.
             }
         }
 

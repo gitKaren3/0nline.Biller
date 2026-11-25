@@ -12,6 +12,7 @@ using _0nline.Biller.DL.Contract.Models.db;
 using _0nline.Biller.Wasm;
 using _0nline.Biller.Wasm.Client.Auth;
 using _0nline.Biller.Wasm.Client.DL;
+using _0nline.Biller.Wasm.Client.State;
 using _0nline.Biller.Wasm.Client.Themes;
 using _0nline.Biller.Wasm.Client.Utils;
 using Blazored.LocalStorage;
@@ -138,6 +139,10 @@ builder.Services.AddHttpClient<ITenantSettingService, TenantSettingServiceClient
     .AddHttpMessageHandler<TenantMessageHandler>();
 
 builder.Services.AddScoped<_0nline.Biller.Wasm.Client.State.TenantSettingState>();
+
+// The tenant the session is working in, and whether its profile is complete.
+// Onboarding, login and the dashboard all read the same answer.
+builder.Services.AddScoped<IOnboardingState, OnboardingState>();
 
 builder.Services.AddHttpClient<ITierService, TierServiceClient>()
     .AddHttpMessageHandler<AuthMessageHandler>();

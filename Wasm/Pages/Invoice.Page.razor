@@ -245,6 +245,13 @@
 
     [Parameter] public int Id { get; set; }
 
+    /// <summary>
+    /// Open straight into the preview iframe. The Get Started wizard saves a draft
+    /// and sends the user here so the first thing they see is the document.
+    /// </summary>
+    [Parameter, SupplyParameterFromQuery(Name = "preview")]
+    public bool PreviewOnLoad { get; set; }
+
     private Invoice _invoice = new();
     private TenantSetting? _settings;
     private IReadOnlyDictionary<int, string> _contacts = new Dictionary<int, string>();
@@ -263,6 +270,7 @@
 
     private MudForm? _form;
     private int _loadedId = -1;
+    private bool _previewHandled;
     private bool _lookupsLoaded;
     private bool _loading = true;
     private bool _saving;
@@ -319,10 +327,14 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
-            return;
+        if (_loadedId != Id)
+            await LoadAsync();
 
-        await LoadAsync();
+        if (PreviewOnLoad && !_previewHandled && _loadError is null && _invoice.ID > 0)
+        {
+            _previewHandled = true;
+            await LoadPreviewAsync();
+        }
     }
 
     private async Task LoadAsync()
@@ -331,6 +343,7 @@
         _loadError = null;
         _previewVisible = false;
         _previewUrl = null;
+        _previewHandled = false;
         _numberError = null;
 
         try

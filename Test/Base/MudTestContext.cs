@@ -28,28 +28,29 @@ namespace _0nline.Biller.Test.Base
             Services.AddSingleton<IImageUploadService<Image>, ImageServiceClient>();
 
             // Stub out common MudBlazor JSInterop calls
-            JSInterop.SetupVoid("mudElementRef.addOnBlurEvent", _ => true);
-            JSInterop.SetupVoid("mudElementRef.addOnFocusEvent", _ => true);
-            JSInterop.SetupVoid("mudElementRef.addOnClickEvent", _ => true);
-            JSInterop.SetupVoid("mudElementRef.removeOnBlurEvent", _ => true);
-            JSInterop.SetupVoid("mudElementRef.removeOnFocusEvent", _ => true);
+            JSInterop.SetupVoid("mudElementRef.addOnBlurEvent", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudElementRef.addOnFocusEvent", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudElementRef.addOnClickEvent", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudElementRef.removeOnBlurEvent", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudElementRef.removeOnFocusEvent", _ => true).SetVoidResult();
 
-            JSInterop.SetupVoid("mudPointerEventsNone.listenForPointerEvents", _ => true);
-            JSInterop.SetupVoid("mudPointerEventsNone.cancelListener", _ => true);
+            JSInterop.SetupVoid("mudPointerEventsNone.listenForPointerEvents", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudPointerEventsNone.cancelListener", _ => true).SetVoidResult();
 
-            JSInterop.SetupVoid("mudPopover.initialize", _ => true);
-            JSInterop.SetupVoid("mudPopover.open", _ => true);
-            JSInterop.SetupVoid("mudPopover.close", _ => true);
-            JSInterop.SetupVoid("mudPopover.connect", _ => true);
-            JSInterop.SetupVoid("mudPopover.disconnect", _ => true);
+            JSInterop.SetupVoid("mudPopover.initialize", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudPopover.open", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudPopover.close", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudPopover.connect", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudPopover.disconnect", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudPopover.dispose", _ => true).SetVoidResult();
 
-            JSInterop.SetupVoid("mudResizeObserver.observe", _ => true);
-            JSInterop.SetupVoid("mudResizeObserver.unobserve", _ => true);
+            JSInterop.SetupVoid("mudResizeObserver.observe", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudResizeObserver.unobserve", _ => true).SetVoidResult();
 
-            JSInterop.SetupVoid("mudScrollManager.scrollTo", _ => true);
+            JSInterop.SetupVoid("mudScrollManager.scrollTo", _ => true).SetVoidResult();
 
-            JSInterop.SetupVoid("mudKeyInterceptor.connect", _ => true);
-            JSInterop.SetupVoid("mudKeyInterceptor.disconnect", _ => true);
+            JSInterop.SetupVoid("mudKeyInterceptor.connect", _ => true).SetVoidResult();
+            JSInterop.SetupVoid("mudKeyInterceptor.disconnect", _ => true).SetVoidResult();
 
         }
 

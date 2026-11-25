@@ -45,7 +45,7 @@ namespace _0nline.Biller.Wasm.Client.Auth
             _snackbar.Add(message, Severity.Info);
 
             await Task.Delay(500);
-            _nav.NavigateTo("/tenant");
+            _nav.NavigateTo("/get-started");
         }
 
         public async Task LogoutAsync()

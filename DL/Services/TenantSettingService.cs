@@ -1,4 +1,5 @@
-﻿using _0nline.Biller.DL.Contract.Interfaces;
+﻿using _0nline.Biller.DL.Contract.Enums;
+using _0nline.Biller.DL.Contract.Interfaces;
 using _0nline.Biller.DL.Contract.Models;
 using _0nline.Biller.DL.Contract.Models.db;
 using _0nline.Biller.DL.Contract.Numbering;
@@ -86,7 +87,8 @@ namespace _0nline.Biller.DL.Services
                 CurrencyCode = seed.CurrencyCode,
                 CurrencyMinorUnits = seed.CurrencyMinorUnits,
                 TimeZoneId = seed.TimeZoneId,
-                DefaultTaxRate = seed.DefaultTaxRate
+                DefaultTaxRate = seed.DefaultTaxRate,
+                TaxSchemeID = seed.TaxSchemeID
             };
 
             _mutableContext.OverrideTenantId = tenantId;
@@ -153,6 +155,7 @@ namespace _0nline.Biller.DL.Services
                 CurrencyMinorUnits = (short)currency.MinorUnits,
                 TimeZoneId = setting.TimeZoneId!.Trim(),
                 DefaultTaxRate = setting.DefaultTaxRate ?? 0m,
+                TaxSchemeID = setting.TaxSchemeID,
                 InvoiceNumberFormat = numberFormat,
                 NextInvoiceNumber = setting.NextInvoiceNumber is int next && next > 0 ? next : 1
             };
@@ -190,6 +193,7 @@ namespace _0nline.Biller.DL.Services
             target.CurrencyMinorUnits = (short)currency.MinorUnits;
             target.TimeZoneId = setting.TimeZoneId!.Trim();
             target.DefaultTaxRate = setting.DefaultTaxRate ?? 0m;
+            target.TaxSchemeID = setting.TaxSchemeID;
             target.InvoiceNumberFormat = numberFormat;
             target.NextInvoiceNumber = setting.NextInvoiceNumber is int next && next > 0 ? next : 1;
         }
@@ -223,13 +227,15 @@ namespace _0nline.Biller.DL.Services
             var currency = _currencies.Get(country?.CurrencyCode);
             var zone = ResolveZone(profile?.PreferredTimeZoneId, country);
             var rate = country?.StandardVatRate ?? 0m;
+            var scheme = TaxSchemeDefaults.ForCountry(country?.Iso2);
 
             return new TenantSetting
             {
                 CurrencyCode = currency.Code,
                 CurrencyMinorUnits = (short)currency.MinorUnits,
                 TimeZoneId = zone,
-                DefaultTaxRate = decimal.Round(rate, 2, MidpointRounding.AwayFromZero)
+                DefaultTaxRate = decimal.Round(rate, 2, MidpointRounding.AwayFromZero),
+                TaxSchemeID = (short)scheme
             };
         }
 
@@ -261,6 +267,9 @@ namespace _0nline.Biller.DL.Services
 
             if (setting.DefaultTaxRate is < 0 or > 100)
                 return "The default tax rate must be between 0 and 100.";
+
+            if (setting.TaxSchemeID is short taxScheme && !Enum.IsDefined((TaxScheme)taxScheme))
+                return "Choose a valid tax scheme.";
 
             if (InvoiceNumberFormat.Validate(setting.InvoiceNumberFormat) is { } formatError)
                 return formatError;

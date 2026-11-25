@@ -3,7 +3,10 @@
 @* Reusable tenant rate form — owns the rate fields and the EditContext so a host can render *@
 @* it as an admin editor or as a step in the Get Started wizard. The host validates and saves. *@
 
-<MudText Typo="Typo.h6" Color="Color.Primary" Class="mb-3">Billing rate</MudText>
+@if (ShowTitle)
+{
+    <MudText Typo="Typo.h6" Color="Color.Primary" Class="mb-3">Billing rate</MudText>
+}
 
 <EditForm @ref="_form" Model="@Model" OnValidSubmit="HandleValidSubmit" Class="mt-2">
     <DataAnnotationsValidator />
@@ -90,6 +93,9 @@
 
     /// <summary>Locks the fields while the host is saving or while the step is not active.</summary>
     [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Hide the form heading when the host page already provides one.</summary>
+    [Parameter] public bool ShowTitle { get; set; } = true;
 
     /// <summary>
     /// Raised when the form is submitted from inside (Enter in a field). A host that owns

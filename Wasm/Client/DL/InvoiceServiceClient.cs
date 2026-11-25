@@ -20,6 +20,9 @@ namespace _0nline.Biller.Wasm.Client.DL
             => GetAndHandleAsync<PageOf<Invoice>>(
                 $"page/recent?page={page}&pageSize={pageSize}");
 
+        public Task<Result<InvoiceSummary>> GetSummaryAsync()
+            => GetAndHandleAsync<InvoiceSummary>("summary");
+
         public Task<Result<PageOf<Invoice>>> SearchPageAsync(
             InvoiceSearch search, int page, int pageSize)
         {

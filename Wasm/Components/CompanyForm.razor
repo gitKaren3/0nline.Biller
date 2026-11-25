@@ -7,7 +7,10 @@
 @* a billing contact (optional), and the EditContext so a host can render it inside *@
 @* any EditForm and still validate it. Parent saves company (and contact) records. *@
 
-<MudText Typo="Typo.h6" Color="Color.Primary" Class="mb-3">Business details</MudText>
+@if (ShowTitle)
+{
+    <MudText Typo="Typo.h6" Color="Color.Primary" Class="mb-3">@Title</MudText>
+}
 
 <EditForm @ref="_form" Model="@Model" Class="mt-2">
     <DataAnnotationsValidator />
@@ -155,6 +158,15 @@
     [Parameter, EditorRequired] public Company Model { get; set; } = default!;
 
     /// <summary>
+    /// The form heading. The tenant's own company is "Business details"; the same
+    /// form captures a client, so the host can title it accordingly.
+    /// </summary>
+    [Parameter] public string Title { get; set; } = "Business details";
+
+    /// <summary>Hide the heading when the host page already provides one.</summary>
+    [Parameter] public bool ShowTitle { get; set; } = true;
+
+    /// <summary>
     /// Label for the name field when this is not the tenant's own company. The
     /// company-kind form derives its own label from <see cref="Company.IsIndependent"/>.
     /// </summary>
@@ -189,6 +201,13 @@
     /// captured elsewhere when it is needed for a reversed-charge invoice.
     /// </summary>
     [Parameter] public bool ShowTaxSettings { get; set; } = true;
+
+    /// <summary>
+    /// The tenant's default scheme from billing settings. It is preferred over the
+    /// country default when the user switches tax registration on, so onboarding and
+    /// Settings never disagree about the first choice.
+    /// </summary>
+    [Parameter] public TaxScheme? DefaultTaxScheme { get; set; }
 
     private EditForm? _form;
     private ImageUpload<Image>? _logoUpload;
@@ -323,10 +342,11 @@
     {
         Model.TaxRegistered = value;
 
-        // The first choice should already be the country's usual scheme. The user
-        // can still change it; this only prevents a pointless empty required field.
+        // The first choice should already be the tenant's default scheme, or the
+        // country's usual one. The user can still change it; this only prevents a
+        // pointless empty required field.
         if (value && Model.theTaxScheme is null)
-            Model.theTaxScheme = TaxSchemeDefaults.ForCountry(
+            Model.theTaxScheme = DefaultTaxScheme ?? TaxSchemeDefaults.ForCountry(
                 Model.CountryCode ?? Model.AddressCountry);
     }
 

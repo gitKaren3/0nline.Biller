@@ -1,8 +1,17 @@
 ﻿@page "/"
-@using Blazored.LocalStorage
+@using _0nline.Biller.DL.Contract.Numbering
+@using _0nline.Biller.Wasm.Client.State
 @inject NavigationManager Nav
 @inject ILocalStorageService LocalStorage
 @inject AuthenticationStateProvider AuthStateProvider
+@inject IOnboardingState Onboarding
+@inject ICompanyService CompanyService
+@inject IInvoiceService InvoiceService
+@inject ITenantRateService TenantRateService
+@inject IRateTypeService RateTypeService
+@inject IBankAccountService BankAccountService
+@inject ICurrencyCatalog Currencies
+@inject TenantSettingState SettingsState
 
 <PageTitle>e-Biller | Home</PageTitle>
 
@@ -16,51 +25,189 @@
                 </MudButton>
             </MudStack>
 
-            <MudGrid>
-                <MudItem xs="12" sm="6" md="3">
-                    <MudCard Elevation="2">
-                        <MudCardContent>
-                            <MudText Typo="Typo.subtitle2" Color="Color.Default">Clients</MudText>
-                            <MudText Typo="Typo.h5">24 Total</MudText>
-                        </MudCardContent>
-                    </MudCard>
-                </MudItem>
-                <MudItem xs="12" sm="6" md="3">
-                    <MudCard Elevation="2">
-                        <MudCardContent>
-                            <MudText Typo="Typo.subtitle2" Color="Color.Default">Active Contracts</MudText>
-                            <MudText Typo="Typo.h5">8 Running</MudText>
-                        </MudCardContent>
-                    </MudCard>
-                </MudItem>
-                <MudItem xs="12" sm="6" md="3">
-                    <MudCard Elevation="2">
-                        <MudCardContent>
-                            <MudText Typo="Typo.subtitle2" Color="Color.Default">Billing History</MudText>
-                            <MudText Typo="Typo.h5">152 Invoices</MudText>
-                        </MudCardContent>
-                    </MudCard>
-                </MudItem>
-                <MudItem xs="12" sm="6" md="3">
-                    <MudCard Elevation="2">
-                        <MudCardContent>
-                            <MudText Typo="Typo.subtitle2" Color="Color.Default">Reminders</MudText>
-                            <MudText Typo="Typo.h5">3 Pending</MudText>
-                        </MudCardContent>
-                    </MudCard>
-                </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudCard Elevation="4" Style="border-left: 4px solid var(--mud-palette-error);">
-                        <MudCardContent>
-                            <MudStack Row="true" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Error" Size="Size.Large" />
-                                <MudText Typo="Typo.h6" Color="Color.Error">Unpaid Alerts</MudText>
+            @if (_loading)
+            {
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" Class="my-8 d-block mx-auto" />
+            }
+            else if (_loadError is not null)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="my-6">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                        <MudText>@_loadError</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ReloadAsync">Try again</MudButton>
+                    </MudStack>
+                </MudAlert>
+            }
+            else if (_incomplete)
+            {
+                <MudPaper Class="pa-6 mb-6" Outlined="true" Elevation="0"
+                          Style="border-left: 6px solid var(--mud-palette-warning);">
+                    <MudStack Spacing="3">
+                        <MudText Typo="Typo.h4">Oops! We seem to be missing some essentials.</MudText>
+                        <MudText Typo="Typo.body1">
+                            Finish your profile to start invoicing.
+                        </MudText>
+                        <MudStack Row="true" Spacing="2" Class="flex-wrap">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                                       StartIcon="@Icons.Material.Filled.RocketLaunch"
+                                       Class="biller-cta" Href="/get-started">
+                                Get Started
+                            </MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Tertiary" Size="Size.Large"
+                                       StartIcon="@Icons.Material.Filled.HelpOutline"
+                                       Href="/support?subject=Help%20with%20getting%20started&returnUrl=/">
+                                Help!
+                            </MudButton>
+                        </MudStack>
+                    </MudStack>
+                </MudPaper>
+
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    The dashboard will show your clients, rates, invoices and next invoice number once the
+                    essentials are in place.
+                </MudText>
+            }
+            else
+            {
+                @if (_statsWarning is not null)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-4">
+                        @_statsWarning
+                    </MudAlert>
+                }
+
+                @if (!_hasBankAccount)
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-6">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="flex-wrap">
+                            <MudText>Add your banking details so every invoice shows where to pay.</MudText>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="/banking">Add banking details</MudButton>
+                        </MudStack>
+                    </MudAlert>
+                }
+
+                <MudGrid>
+                    <MudItem xs="12" sm="6" md="3">
+                        <MudCard Elevation="2" Class="h-100">
+                            <MudCardContent>
+                                <MudText Typo="Typo.subtitle2" Color="Color.Default">Clients</MudText>
+                                <MudText Typo="Typo.h4">@_clientCount</MudText>
+                                <MudLink Href="/admin/clients" Typo="Typo.body2">Manage clients</MudLink>
+                            </MudCardContent>
+                        </MudCard>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6" md="3">
+                        <MudCard Elevation="2" Class="h-100">
+                            <MudCardContent>
+                                <MudText Typo="Typo.subtitle2" Color="Color.Default">Invoices</MudText>
+                                <MudText Typo="Typo.h4">@(_summary?.Total ?? 0)</MudText>
+                                <MudLink Href="/invoices" Typo="Typo.body2">Open invoices</MudLink>
+                            </MudCardContent>
+                        </MudCard>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6" md="3">
+                        <MudCard Elevation="2" Class="h-100">
+                            <MudCardContent>
+                                <MudText Typo="Typo.subtitle2" Color="Color.Default">Awaiting payment</MudText>
+                                <MudText Typo="Typo.h4">@(_summary?.Outstanding ?? 0)</MudText>
+                                <MudLink Href="/invoices" Typo="Typo.body2">Issued and viewed</MudLink>
+                            </MudCardContent>
+                        </MudCard>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6" md="3">
+                        <MudCard Elevation="2" Class="h-100">
+                            <MudCardContent>
+                                <MudText Typo="Typo.subtitle2" Color="Color.Default">Next invoice number</MudText>
+                                <MudText Typo="Typo.h4">@(_nextNumber ?? "—")</MudText>
+                                <MudLink Href="/settings" Typo="Typo.body2">Numbering settings</MudLink>
+                            </MudCardContent>
+                        </MudCard>
+                    </MudItem>
+
+                    <MudItem xs="12" md="7">
+                        <MudPaper Outlined="true" Elevation="0" Class="pa-4 h-100">
+                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-3">
+                                <MudText Typo="Typo.h6">Invoices by status</MudText>
+                                <MudLink Href="/invoices" Typo="Typo.body2">View all</MudLink>
                             </MudStack>
-                            <MudText Typo="Typo.body1" Class="mt-2">You have 2 overdue invoices requiring immediate attention.</MudText>
-                        </MudCardContent>
-                    </MudCard>
-                </MudItem>
-            </MudGrid>
+
+                            <MudGrid>
+                                <MudItem xs="6" sm="4">
+                                    <MudPaper Outlined="true" Elevation="0" Class="pa-3">
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Draft</MudText>
+                                        <MudText Typo="Typo.h5">@(_summary?.Draft ?? 0)</MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" sm="4">
+                                    <MudPaper Outlined="true" Elevation="0" Class="pa-3">
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Finalized</MudText>
+                                        <MudText Typo="Typo.h5">@(_summary?.Finalized ?? 0)</MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" sm="4">
+                                    <MudPaper Outlined="true" Elevation="0" Class="pa-3">
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Issued</MudText>
+                                        <MudText Typo="Typo.h5">@(_summary?.Issued ?? 0)</MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" sm="4">
+                                    <MudPaper Outlined="true" Elevation="0" Class="pa-3">
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Viewed</MudText>
+                                        <MudText Typo="Typo.h5">@(_summary?.Viewed ?? 0)</MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" sm="4">
+                                    <MudPaper Outlined="true" Elevation="0" Class="pa-3">
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Paid</MudText>
+                                        <MudText Typo="Typo.h5">@(_summary?.Paid ?? 0)</MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" sm="4">
+                                    <MudPaper Outlined="true" Elevation="0" Class="pa-3">
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Cancelled</MudText>
+                                        <MudText Typo="Typo.h5">@(_summary?.Cancelled ?? 0)</MudText>
+                                    </MudPaper>
+                                </MudItem>
+                            </MudGrid>
+                        </MudPaper>
+                    </MudItem>
+
+                    <MudItem xs="12" md="5">
+                        <MudPaper Outlined="true" Elevation="0" Class="pa-4 h-100">
+                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-3">
+                                <MudText Typo="Typo.h6">Standard rates</MudText>
+                                <MudLink Href="/admin/rates" Typo="Typo.body2">Manage rates</MudLink>
+                            </MudStack>
+
+                            @if (_standardRates.Count == 0)
+                            {
+                                <MudText Typo="Typo.body2">
+                                    No standard rate yet. Capture what you charge so invoices start from it.
+                                </MudText>
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="mt-3"
+                                           StartIcon="@Icons.Material.Filled.Add" Href="/admin/rates">
+                                    Add a rate
+                                </MudButton>
+                            }
+                            else
+                            {
+                                <MudStack Spacing="2">
+                                    @foreach (var rate in _standardRates)
+                                    {
+                                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                                            <MudText Typo="Typo.body2">@RateTypeName(rate.RateTypeID)</MudText>
+                                            <MudText Typo="Typo.subtitle2">@Money(rate.RateIncl ?? 0m)</MudText>
+                                        </MudStack>
+                                    }
+                                </MudStack>
+                            }
+                        </MudPaper>
+                    </MudItem>
+                </MudGrid>
+            }
         </MudContainer>
     </Authorized>
     <NotAuthorized>
@@ -118,6 +265,166 @@
 </AuthorizeView>
 
 @code {
+    private bool _loading = true;
+    private string? _loadError;
+    private bool _incomplete;
+
+    private InvoiceSummary? _summary;
+    private int _clientCount;
+    private List<TenantRate> _standardRates = new();
+    private IReadOnlyDictionary<int, string> _rateTypes = new Dictionary<int, string>();
+    private bool _hasBankAccount = true;
+    private string? _nextNumber;
+    private string? _statsWarning;
+
+    private string _currencySymbol = "R";
+    private int _minorUnits = 2;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadError = null;
+        _statsWarning = null;
+        _incomplete = false;
+        _summary = null;
+        _clientCount = 0;
+        _standardRates.Clear();
+        _rateTypes = new Dictionary<int, string>();
+        _hasBankAccount = true;
+        _nextNumber = null;
+
+        if (!await Onboarding.EnsureLoadedAsync())
+        {
+            _loadError = Onboarding.Error ?? "We could not load your dashboard. Please try again.";
+            _loading = false;
+            return;
+        }
+
+        _incomplete = !Onboarding.IsComplete;
+
+        if (_incomplete)
+        {
+            _loading = false;
+            return;
+        }
+
+        var settings = SettingsState.Current ?? Onboarding.Settings;
+        _currencySymbol = Currencies.Get(settings?.CurrencyCode ?? "ZAR").Symbol;
+        _minorUnits = settings?.CurrencyMinorUnits ?? 2;
+
+        try
+        {
+            var summaryTask = InvoiceService.GetSummaryAsync();
+            var clientsTask = CompanyService.ListClientsAsync();
+            var ratesTask = TenantRateService.GetAllAsync();
+            var rateTypesTask = RateTypeService.GetLookupAsync();
+            var banksTask = BankAccountService.GetAllAsync();
+            var nextTask = InvoiceService.PeekInvoiceNumberAsync();
+
+            await Task.WhenAll(
+                summaryTask, clientsTask, ratesTask, rateTypesTask, banksTask, nextTask);
+
+            var summary = await summaryTask;
+            if (summary.Successful)
+                _summary = summary.Value;
+            else
+                _statsWarning = "Some dashboard figures could not be loaded.";
+
+            var clients = await clientsTask;
+            if (clients.Successful && clients.Value is Company[] companies)
+                _clientCount = companies.Length;
+            else
+                _statsWarning = "Some dashboard figures could not be loaded.";
+
+            var rateTypes = await rateTypesTask;
+            if (rateTypes.Successful && rateTypes.Value is not null)
+                _rateTypes = rateTypes.Value;
+            else
+                _statsWarning = "Some dashboard figures could not be loaded.";
+
+            var rates = await ratesTask;
+            if (rates.Successful && rates.Value is TenantRate[] captured)
+            {
+                _standardRates = captured
+                    .Where(rate => rate.Active != false
+                                   && rate.CompanyID is null
+                                   && rate.ContactID is null)
+                    .OrderBy(rate => RateTypeOrder(rate.RateTypeID))
+                    .ThenByDescending(rate => rate.CapturedOn)
+                    .ThenByDescending(rate => rate.ID)
+                    .GroupBy(rate => rate.RateTypeID)
+                    .Select(group => group.First())
+                    .ToList();
+            }
+            else
+            {
+                _statsWarning = "Some dashboard figures could not be loaded.";
+            }
+
+            var banks = await banksTask;
+            if (banks.Successful && banks.Value is BankAccount[] accounts)
+                _hasBankAccount = accounts.Any(account => account.Active != false);
+            else
+                _hasBankAccount = true; // do not nag when the check itself failed
+
+            var next = await nextTask;
+            if (next.Successful && next.Value is InvoiceNumberPreview preview)
+                _nextNumber = preview.Number;
+            else if (settings is not null)
+                _nextNumber = RenderNextNumber(settings);
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"We could not load your dashboard. ({ex.Message})";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        Onboarding.Reset();
+        await LoadAsync();
+    }
+
+    private int RateTypeOrder(short rateTypeId)
+    {
+        int index = _rateTypes.Keys.ToList().IndexOf(rateTypeId);
+        return index >= 0 ? index : int.MaxValue;
+    }
+
+    private string RateTypeName(short rateTypeId)
+        => _rateTypes.TryGetValue(rateTypeId, out var name) ? name : $"Rate type {rateTypeId}";
+
+    private string Money(decimal value)
+        => $"{_currencySymbol}{value.ToString("N" + Math.Clamp(_minorUnits, 0, 4))}";
+
+    private static string? RenderNextNumber(TenantSetting settings)
+    {
+        if (settings.NextInvoiceNumber is not int next
+            || !InvoiceNumberFormat.TryParse(settings.InvoiceNumberFormat, out var format, out _))
+        {
+            return null;
+        }
+
+        return format!.Render(next, TodayIn(settings.TimeZoneId));
+    }
+
+    private static DateTime TodayIn(string? zone)
+    {
+        if (!string.IsNullOrWhiteSpace(zone)
+            && TimeZoneInfo.TryFindSystemTimeZoneById(zone, out TimeZoneInfo? timeZone))
+        {
+            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone).Date;
+        }
+
+        return DateTime.Today;
+    }
+
     private async Task Logout()
     {
         await LocalStorage.RemoveItemAsync("authToken");   // clear local storage
@@ -126,6 +433,8 @@
         {
             await jwtProvider.NotifyUserLogoutAsync();                // notify Blazor
         }
+
+        Onboarding.Reset();
 
         // Step 3: redirect to login page
         Nav.NavigateTo("/");

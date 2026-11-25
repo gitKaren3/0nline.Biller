@@ -2,11 +2,33 @@
 using _0nline.Shared.Contract.Models;
 using _0nline.Biller.DL.Contract.Models;
 using _0nline.Biller.DL.Contract.Models.db;
+using System.Linq;
 
 namespace _0nline.Biller.DL.Contract.Interfaces
 {
     public interface IInvoiceService : IDLReadableService<Invoice>, IDLWritableService<Invoice>
     {
+        /// <summary>
+        /// Invoice counts by status, for the dashboard.
+        /// </summary>
+        /// <remarks>
+        /// A default implementation counts the table read, so a fake in a test
+        /// compiles without growing this method. The server overrides it with one
+        /// grouped statement and the browser calls a dedicated endpoint.
+        /// </remarks>
+        async Task<Result<InvoiceSummary>> GetSummaryAsync()
+        {
+            var all = await GetAllAsync();
+            if (!all.Successful || all.Value is null)
+                return Result<InvoiceSummary>.Failure(all.ErrorCode, all.Errors);
+
+            var counts = all.Value
+                .GroupBy(invoice => invoice.InvoiceStatusID)
+                .ToDictionary(group => group.Key, group => group.Count());
+
+            return Result<InvoiceSummary>.Success(InvoiceSummary.FromCounts(counts));
+        }
+
         /// <summary>
         /// The invoice list, newest first (ID descending), one page at a time.
         /// </summary>

@@ -30,13 +30,32 @@ else if (_loadError != null)
 }
 else if (_onboarding)
 {
-    <MudText Typo="Typo.h3" Class="py-3 mb-1">Get Started:</MudText>
-    <MudPaper Class="pa-3">
-        <TenantForm Onboarding="true" Tenant="@_tenant" OnSaved="OnSaved" />
+    <MudText Typo="Typo.h3" Class="py-3 mb-1">My Profile</MudText>
+    <MudPaper Class="pa-6" Outlined="true" Elevation="0"
+              Style="border-left: 6px solid var(--mud-palette-warning);">
+        <MudStack Spacing="3">
+            <MudText Typo="Typo.h5">Your profile is not set up yet.</MudText>
+            <MudText Typo="Typo.body1">
+                Finish the essentials to start invoicing.
+            </MudText>
+            <MudStack Row="true" Spacing="2" Class="flex-wrap">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                           StartIcon="@Icons.Material.Filled.RocketLaunch"
+                           Class="biller-cta" Href="/get-started">
+                    Get Started
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Tertiary" Size="Size.Large"
+                           StartIcon="@Icons.Material.Filled.HelpOutline"
+                           Href="/support?subject=Help%20with%20getting%20started&returnUrl=/tenant">
+                    Help!
+                </MudButton>
+            </MudStack>
+        </MudStack>
     </MudPaper>
 }
 else
 {
+    <MudText Typo="Typo.h3" Class="py-3 mb-1">My Profile</MudText>
     <MudPaper Class="py-3 px-3">
         <TenantForm Tenant="@_tenant" OnSaved="OnSaved" />
     </MudPaper>
@@ -94,7 +113,6 @@ else
             // First login, or a session without a tenantId claim: create the
             // minimal tenant and get a token that carries it.
             var ensured = await TenantService.EnsureAsync();
-
             if (ensured.Successful && ensured.Value is TenantRegistrationResult registration)
             {
                 // A form whose writes would be rejected for a missing tenantId
