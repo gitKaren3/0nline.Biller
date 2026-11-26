@@ -18,18 +18,18 @@ namespace _0nline.Biller.Test;
 /// forward.
 ///
 /// It works in a throwaway schema, so it touches no application data, and creates and
-/// drops that schema itself. Like the shared database tests it asserts the connection
-/// rather than skipping: a suite that claims to cover the counter should fail loudly
-/// when it cannot reach the database.
+/// drops that schema itself. Like the shared database tests it reads its connection from
+/// <c>ONLINE_TEST_CONNECTION</c> and reports Skipped when that variable is absent; when it
+/// is set, an unreachable server is still a real failure.
 /// </remarks>
 public class InvoiceNumberClaimDatabaseTests
 {
-    private const string Server =
-        "Host=localhost;Port=5432;Username=pilot;Password=hermes;Database=0nline.Biller";
+    private static string Server =>
+        Environment.GetEnvironmentVariable("ONLINE_TEST_CONNECTION")!;
 
     private const int TenantId = 7;
 
-    [Fact]
+    [SkippableFact]
     public async Task Two_concurrent_claims_draw_different_numbers()
     {
         await WithSchemaAsync(async schema =>
@@ -48,7 +48,7 @@ public class InvoiceNumberClaimDatabaseTests
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public async Task A_rolled_back_claim_leaves_the_counter_alone()
     {
         await WithSchemaAsync(async schema =>
@@ -63,7 +63,7 @@ public class InvoiceNumberClaimDatabaseTests
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public async Task Advance_moves_only_forward()
     {
         await WithSchemaAsync(async schema =>
@@ -82,7 +82,7 @@ public class InvoiceNumberClaimDatabaseTests
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public async Task A_claim_without_a_settings_row_returns_null()
     {
         await WithSchemaAsync(async schema =>
@@ -95,9 +95,9 @@ public class InvoiceNumberClaimDatabaseTests
 
     private static async Task WithSchemaAsync(Func<string, Task> body)
     {
-        Assert.True(
-            CanConnect(),
-            "PostgreSQL is not reachable; the database-backed numbering test cannot run.");
+        Skip.If(
+            string.IsNullOrWhiteSpace(Server),
+            "ONLINE_TEST_CONNECTION is not set; the database-backed numbering test cannot run.");
 
         var schema = $"biller_test_numbering_{Guid.NewGuid():N}";
 
@@ -192,20 +192,6 @@ public class InvoiceNumberClaimDatabaseTests
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
         return (int?)await cmd.ExecuteScalarAsync();
-    }
-
-    private static bool CanConnect()
-    {
-        try
-        {
-            using var conn = new NpgsqlConnection(Server);
-            conn.Open();
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
     }
 
     private sealed class FakeTenant : ITenantContext
