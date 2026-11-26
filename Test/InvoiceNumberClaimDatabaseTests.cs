@@ -4,6 +4,7 @@ using _0nline.Biller.DL.Contract.Models;
 using _0nline.Biller.DL.Numbering;
 using _0nline.Shared.Contract.Interfaces;
 using _0nline.Shared.Db.Service;
+using _0nline.Shared.Db.Service.Providers;
 using Xunit;
 
 namespace _0nline.Biller.Test;
