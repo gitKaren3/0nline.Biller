@@ -26,7 +26,16 @@ namespace _0nline.Biller.Wasm.Client.Auth
                 return await base.SendAsync(request, cancellationToken);
             }
 
-            // 2. Check UserSession for the tenant
+            // 2. A missing tenant is only a registration problem for a signed-in
+            //    user. When the session has expired it is cleared first (TenantId 0),
+            //    so this guard would report "complete the registration" next to the
+            //    session-expired message. Let the server answer (401) instead.
+            if (!_userSession.IsAuthenticated)
+            {
+                return await base.SendAsync(request, cancellationToken);
+            }
+
+            // 3. Check UserSession for the tenant
             if (_userSession.TenantId == 0)
             {
                 // Trigger the event that MainLayout is listening to
