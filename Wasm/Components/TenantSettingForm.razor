@@ -80,13 +80,8 @@ else
                                           Immediate="true"
                                           OnBlur="OnFormatBlur"
                                           HelperText="@FormatHelperText" />
-                            <MudTooltip Placement="Placement.Right" Arrow="true"
-                                        ShowOnHover="true" ShowOnFocus="true" ShowOnClick="true">
-                                <ChildContent>
-                                    <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small"
-                                             Color="Color.Info" Class="mt-4" Style="cursor: pointer;"
-                                             aria-label="Format help" />
-                                </ChildContent>
+                            <InfoDot Placement="Placement.Right" Class="mt-4"
+                                     Text="Invoice number format">
                                 <TooltipContent>
                                     <MudStack Spacing="1" Style="max-width: 340px;">
                                         <MudText Typo="Typo.body2"><strong>Invoice number format</strong></MudText>
@@ -104,7 +99,7 @@ else
                                         </MudText>
                                     </MudStack>
                                 </TooltipContent>
-                            </MudTooltip>
+                            </InfoDot>
                         </MudStack>
                     </MudItem>
 
